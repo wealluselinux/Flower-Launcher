@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 
 data class LauncherUiState(
     val settings: LauncherSettings = LauncherSettings(),
+    val isPrefsLoaded: Boolean = false,
     val allApps: List<AppInfo> = emptyList(),
     val springBoardItems: List<SpringBoardItem> = emptyList(),
     val dockApps: List<AppInfo> = emptyList(),
@@ -71,6 +72,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     val rebuilt = buildLayout(current.allApps, settings)
                     current.copy(
                         settings = settings,
+                        isPrefsLoaded = true,
                         dockApps = rebuilt.first,
                         springBoardItems = rebuilt.second
                     )
@@ -286,5 +288,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setShowAppLabels(show: Boolean) {
         viewModelScope.launch { preferences.setShowAppLabels(show) }
+    }
+
+    fun setLanguage(language: String) {
+        viewModelScope.launch { preferences.setSelectedLanguage(language) }
+    }
+
+    fun setRegion(region: String) {
+        viewModelScope.launch { preferences.setSelectedRegion(region) }
+    }
+
+    fun completeSetup() {
+        viewModelScope.launch { preferences.setHasCompletedSetup(true) }
+    }
+
+    fun resetSetup() {
+        _uiState.update { it.copy(isSettingsOpen = false) }
+        viewModelScope.launch { preferences.setHasCompletedSetup(false) }
     }
 }

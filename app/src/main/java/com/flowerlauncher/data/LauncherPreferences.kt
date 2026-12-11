@@ -19,7 +19,10 @@ data class LauncherSettings(
     val era: IosEra = IosEra.IOS_26,
     val useSystemWallpaper: Boolean = false,
     val showAppLabels: Boolean = true,
-    val dockAppKeys: List<String> = emptyList()
+    val dockAppKeys: List<String> = emptyList(),
+    val hasCompletedSetup: Boolean = false,
+    val selectedLanguage: String = "English (United States)",
+    val selectedRegion: String = "United States"
 )
 
 class LauncherPreferences(private val context: Context) {
@@ -29,6 +32,9 @@ class LauncherPreferences(private val context: Context) {
         val USE_SYSTEM_WALLPAPER = booleanPreferencesKey("use_system_wallpaper")
         val SHOW_APP_LABELS = booleanPreferencesKey("show_app_labels")
         val DOCK_APP_KEYS = stringPreferencesKey("dock_app_keys")
+        val HAS_COMPLETED_SETUP = booleanPreferencesKey("has_completed_setup")
+        val SELECTED_LANGUAGE = stringPreferencesKey("selected_language")
+        val SELECTED_REGION = stringPreferencesKey("selected_region")
     }
 
     val settingsFlow: Flow<LauncherSettings> = context.launcherDataStore.data.map { prefs ->
@@ -37,7 +43,10 @@ class LauncherPreferences(private val context: Context) {
             era = IosEra.fromId(prefs[Keys.IOS_ERA]),
             useSystemWallpaper = prefs[Keys.USE_SYSTEM_WALLPAPER] ?: false,
             showAppLabels = prefs[Keys.SHOW_APP_LABELS] ?: true,
-            dockAppKeys = rawDock.split("|").filter { it.isNotBlank() }
+            dockAppKeys = rawDock.split("|").filter { it.isNotBlank() },
+            hasCompletedSetup = prefs[Keys.HAS_COMPLETED_SETUP] ?: false,
+            selectedLanguage = prefs[Keys.SELECTED_LANGUAGE] ?: "English (United States)",
+            selectedRegion = prefs[Keys.SELECTED_REGION] ?: "United States"
         )
     }
 
@@ -55,5 +64,17 @@ class LauncherPreferences(private val context: Context) {
 
     suspend fun setDockAppKeys(keys: List<String>) {
         context.launcherDataStore.edit { it[Keys.DOCK_APP_KEYS] = keys.take(4).joinToString("|") }
+    }
+
+    suspend fun setHasCompletedSetup(completed: Boolean) {
+        context.launcherDataStore.edit { it[Keys.HAS_COMPLETED_SETUP] = completed }
+    }
+
+    suspend fun setSelectedLanguage(language: String) {
+        context.launcherDataStore.edit { it[Keys.SELECTED_LANGUAGE] = language }
+    }
+
+    suspend fun setSelectedRegion(region: String) {
+        context.launcherDataStore.edit { it[Keys.SELECTED_REGION] = region }
     }
 }

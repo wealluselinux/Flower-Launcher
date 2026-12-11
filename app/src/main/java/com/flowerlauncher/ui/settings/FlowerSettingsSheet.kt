@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -51,6 +52,7 @@ fun FlowerSettingsSheet(
     onSelectEra: (IosEra) -> Unit,
     onToggleSystemWallpaper: (Boolean) -> Unit,
     onToggleShowLabels: (Boolean) -> Unit,
+    onRunSetupAgain: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val tokens = LocalIosTokens.current
@@ -93,7 +95,7 @@ fun FlowerSettingsSheet(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Phase 1 · Theme Engine & SpringBoard",
+                        text = "iOS 10 – iOS 26 Theme Engine",
                         color = Color.White.copy(alpha = 0.72f),
                         fontSize = 12.sp
                     )
@@ -119,7 +121,7 @@ fun FlowerSettingsSheet(
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "iOS VISUAL ERA",
+            text = "iOS VISUAL ERA (iOS 10 – iOS 26)",
             color = Color.White.copy(alpha = 0.7f),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
@@ -176,9 +178,9 @@ fun FlowerSettingsSheet(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = era.displayName,
+                            text = "${era.displayName}  ·  ${era.releaseYear}",
                             color = Color.White,
-                            fontSize = 16.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -234,7 +236,43 @@ fun FlowerSettingsSheet(
             )
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .iosGlassSurface(
+                    shape = RoundedCornerShape(20.dp),
+                    tokens = tokens,
+                    elevated = true
+                )
+                .clickable(onClick = onRunSetupAgain)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.RestartAlt,
+                contentDescription = null,
+                tint = tokens.accentColor,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Run Setup Assistant Again",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Replay Hello, Language, Region & Choose Your Look",
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 12.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Row(
             modifier = Modifier
@@ -273,6 +311,8 @@ fun FlowerSettingsSheet(
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 

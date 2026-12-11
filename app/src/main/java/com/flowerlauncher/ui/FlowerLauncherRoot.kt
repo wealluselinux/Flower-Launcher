@@ -41,6 +41,7 @@ import com.flowerlauncher.ui.components.FolderOverlay
 import com.flowerlauncher.ui.components.PageIndicatorPill
 import com.flowerlauncher.ui.components.WallpaperBackdrop
 import com.flowerlauncher.ui.settings.FlowerSettingsSheet
+import com.flowerlauncher.ui.setup.SetupWizardScreen
 import com.flowerlauncher.ui.springboard.SpringBoardPager
 import com.flowerlauncher.ui.springboard.SpotlightSearchOverlay
 import com.flowerlauncher.ui.springboard.chunkSpringBoardPages
@@ -60,9 +61,10 @@ fun FlowerLauncherRoot(
         val totalPages = pages.size + 1
         val pagerState = rememberPagerState(initialPage = 0, pageCount = { totalPages })
         val isOnAppLibrary = pagerState.currentPage == pages.size
+        val showSetup = state.isPrefsLoaded && !state.settings.hasCompletedSetup
         val hasModalOverlay = state.openFolderId != null || state.isSpotlightOpen || state.isSettingsOpen
 
-        BackHandler(enabled = hasModalOverlay || state.isJiggleMode) {
+        BackHandler(enabled = !showSetup && (hasModalOverlay || state.isJiggleMode)) {
             when {
                 state.isSettingsOpen -> viewModel.closeSettings()
                 state.isSpotlightOpen -> viewModel.closeSpotlight()
@@ -73,150 +75,165 @@ fun FlowerLauncherRoot(
 
         Box(modifier = Modifier.fillMaxSize()) {
             WallpaperBackdrop(
-                useSystemWallpaper = state.settings.useSystemWallpaper,
-                dimmed = hasModalOverlay
+                useSystemWallpaper = !showSetup && state.settings.useSystemWallpaper,
+                dimmed = hasModalOverlay && !showSetup
             )
 
-            if (state.isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Color.White)
+            when {
+                !state.isPrefsLoaded || state.isLoading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Color.White)
+                    }
                 }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .iosGlassSurface(
-                                    shape = RoundedCornerShape(50),
-                                    tokens = tokens,
-                                    elevated = false
-                                )
-                                .clickable { viewModel.openSettings() }
-                                .padding(horizontal = 12.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = state.settings.era.displayName,
-                                color = Color.White.copy(alpha = 0.92f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
 
-                        if (state.isJiggleMode) {
+                showSetup -> {
+                    SetupWizardScreen(
+                        settings = state.settings,
+                        onSelectLanguage = viewModel::setLanguage,
+                        onSelectRegion = viewModel::setRegion,
+                        onSelectEra = viewModel::setIosEra,
+                        onFinishSetup = viewModel::completeSetup
+                    )
+                }
+
+                else -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .iosGlassSurface(
                                         shape = RoundedCornerShape(50),
                                         tokens = tokens,
-                                        elevated = true
+                                        elevated = false
                                     )
-                                    .clickable { viewModel.toggleJiggleMode(false) }
-                                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                                    .clickable { viewModel.openSettings() }
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
                             ) {
                                 Text(
-                                    text = "Done",
-                                    color = Color.White,
-                                    fontSize = 13.sp,
+                                    text = state.settings.era.displayName,
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            if (state.isJiggleMode) {
+                                Box(
+                                    modifier = Modifier
+                                        .iosGlassSurface(
+                                            shape = RoundedCornerShape(50),
+                                            tokens = tokens,
+                                            elevated = true
+                                        )
+                                        .clickable { viewModel.toggleJiggleMode(false) }
+                                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "Done",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+
+                        SpringBoardPager(
+                            pagerState = pagerState,
+                            pages = pages,
+                            appLibraryGroups = state.appLibraryGroups,
+                            showLabels = state.settings.showAppLabels,
+                            isJiggleMode = state.isJiggleMode,
+                            onAppClick = viewModel::onAppClick,
+                            onEnterJiggleMode = { viewModel.toggleJiggleMode(true) },
+                            onUninstallApp = viewModel::onUninstallApp,
+                            onMoveApp = viewModel::moveAppSlot,
+                            onOpenFolder = viewModel::openFolder,
+                            onOpenSpotlight = viewModel::openSpotlight,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        AnimatedVisibility(
+                            visible = !isOnAppLibrary,
+                            enter = fadeIn(),
+                            exit = fadeOut()
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                PageIndicatorPill(
+                                    pageCount = totalPages,
+                                    currentPage = pagerState.currentPage,
+                                    onSearchClick = viewModel::openSpotlight
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                FloatingDock(
+                                    dockApps = state.dockApps,
+                                    isJiggleMode = state.isJiggleMode,
+                                    onAppClick = viewModel::onAppClick,
+                                    onLongClick = { viewModel.toggleJiggleMode(true) },
+                                    onUnpinFromDock = viewModel::toggleDockPin
                                 )
                             }
                         }
                     }
 
-                    SpringBoardPager(
-                        pagerState = pagerState,
-                        pages = pages,
-                        appLibraryGroups = state.appLibraryGroups,
-                        showLabels = state.settings.showAppLabels,
-                        isJiggleMode = state.isJiggleMode,
-                        onAppClick = viewModel::onAppClick,
-                        onEnterJiggleMode = { viewModel.toggleJiggleMode(true) },
-                        onUninstallApp = viewModel::onUninstallApp,
-                        onMoveApp = viewModel::moveAppSlot,
-                        onOpenFolder = viewModel::openFolder,
-                        onOpenSpotlight = viewModel::openSpotlight,
-                        modifier = Modifier.weight(1f)
-                    )
-
                     AnimatedVisibility(
-                        visible = !isOnAppLibrary,
-                        enter = fadeIn(),
-                        exit = fadeOut()
+                        visible = state.activeFolder != null,
+                        enter = fadeIn() + scaleIn(initialScale = 0.92f),
+                        exit = fadeOut() + scaleOut(targetScale = 0.92f)
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            PageIndicatorPill(
-                                pageCount = totalPages,
-                                currentPage = pagerState.currentPage,
-                                onSearchClick = viewModel::openSpotlight
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            FloatingDock(
-                                dockApps = state.dockApps,
-                                isJiggleMode = state.isJiggleMode,
-                                onAppClick = viewModel::onAppClick,
-                                onLongClick = { viewModel.toggleJiggleMode(true) },
-                                onUnpinFromDock = viewModel::toggleDockPin
+                        state.activeFolder?.let { folderSlot ->
+                            FolderOverlay(
+                                folderSlot = folderSlot,
+                                onDismiss = viewModel::closeFolder,
+                                onRename = { newName -> viewModel.renameFolder(folderSlot.folder.id, newName) },
+                                onAppClick = viewModel::onAppClick
                             )
                         }
                     }
+
+                    AnimatedVisibility(
+                        visible = state.isSpotlightOpen,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        SpotlightSearchOverlay(
+                            query = state.spotlightQuery,
+                            results = state.spotlightResults,
+                            onQueryChange = viewModel::updateSpotlightQuery,
+                            onAppClick = viewModel::onAppClick,
+                            onDismiss = viewModel::closeSpotlight
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = state.isSettingsOpen,
+                        enter = fadeIn() + scaleIn(initialScale = 0.96f),
+                        exit = fadeOut() + scaleOut(targetScale = 0.96f)
+                    ) {
+                        FlowerSettingsSheet(
+                            settings = state.settings,
+                            onSelectEra = viewModel::setIosEra,
+                            onToggleSystemWallpaper = viewModel::setUseSystemWallpaper,
+                            onToggleShowLabels = viewModel::setShowAppLabels,
+                            onRunSetupAgain = viewModel::resetSetup,
+                            onDismiss = viewModel::closeSettings
+                        )
+                    }
                 }
-            }
-
-            AnimatedVisibility(
-                visible = state.activeFolder != null,
-                enter = fadeIn() + scaleIn(initialScale = 0.92f),
-                exit = fadeOut() + scaleOut(targetScale = 0.92f)
-            ) {
-                state.activeFolder?.let { folderSlot ->
-                    FolderOverlay(
-                        folderSlot = folderSlot,
-                        onDismiss = viewModel::closeFolder,
-                        onRename = { newName -> viewModel.renameFolder(folderSlot.folder.id, newName) },
-                        onAppClick = viewModel::onAppClick
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = state.isSpotlightOpen,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                SpotlightSearchOverlay(
-                    query = state.spotlightQuery,
-                    results = state.spotlightResults,
-                    onQueryChange = viewModel::updateSpotlightQuery,
-                    onAppClick = viewModel::onAppClick,
-                    onDismiss = viewModel::closeSpotlight
-                )
-            }
-
-            AnimatedVisibility(
-                visible = state.isSettingsOpen,
-                enter = fadeIn() + scaleIn(initialScale = 0.96f),
-                exit = fadeOut() + scaleOut(targetScale = 0.96f)
-            ) {
-                FlowerSettingsSheet(
-                    settings = state.settings,
-                    onSelectEra = viewModel::setIosEra,
-                    onToggleSystemWallpaper = viewModel::setUseSystemWallpaper,
-                    onToggleShowLabels = viewModel::setShowAppLabels,
-                    onDismiss = viewModel::closeSettings
-                )
             }
         }
     }
