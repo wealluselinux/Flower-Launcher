@@ -2,6 +2,17 @@ package com.flowerlauncher.data
 
 import androidx.compose.ui.graphics.ImageBitmap
 
+enum class BuiltInAppType {
+    NONE,
+    PHONE,
+    MESSAGES,
+    CAMERA,
+    SETTINGS,
+    CALCULATOR,
+    CLOCK,
+    NOTES
+}
+
 enum class AppLibraryCategory(val title: String) {
     SOCIAL("Social"),
     PRODUCTIVITY("Productivity & Finance"),
@@ -19,7 +30,9 @@ data class AppInfo(
     val icon: ImageBitmap?,
     val category: AppLibraryCategory,
     val isSystemApp: Boolean,
-    val isFlowerSettings: Boolean = false
+    val builtInType: BuiltInAppType = BuiltInAppType.NONE
 ) {
     val uniqueKey: String get() = "$packageName/$activityName"
+    val isBuiltIn: Boolean get() = builtInType != BuiltInAppType.NONE
+    val isFlowerSettings: Boolean get() = builtInType == BuiltInAppType.SETTINGS
 }

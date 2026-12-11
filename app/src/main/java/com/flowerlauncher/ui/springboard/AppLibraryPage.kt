@@ -1,5 +1,6 @@
 package com.flowerlauncher.ui.springboard
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,25 +37,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flowerlauncher.data.AppInfo
 import com.flowerlauncher.data.AppLibraryCategory
+import com.flowerlauncher.theme.IosIconSquircle
 import com.flowerlauncher.theme.LocalIosTokens
 import com.flowerlauncher.theme.iosGlassSurface
-import com.flowerlauncher.theme.iosSquircleShape
 import com.flowerlauncher.ui.components.AppIconTile
 
 @Composable
 fun AppLibraryPage(
     groups: Map<AppLibraryCategory, List<AppInfo>>,
     onAppClick: (AppInfo) -> Unit,
+    onAddToHomeScreen: (AppInfo) -> Unit,
     onSearchClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalIosTokens.current
+    val context = LocalContext.current
     var expandedCategory by remember { mutableStateOf<AppLibraryCategory?>(null) }
 
     Column(
@@ -80,12 +84,19 @@ fun AppLibraryPage(
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = category.title,
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Column {
+                    Text(
+                        text = category.title,
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Long-press any app to add to Home Screen",
+                        color = Color.White.copy(alpha = 0.68f),
+                        fontSize = 11.5.sp
+                    )
+                }
             }
 
             LazyVerticalGrid(
@@ -101,7 +112,10 @@ fun AppLibraryPage(
                         showLabel = true,
                         isJiggleMode = false,
                         onClick = { onAppClick(app) },
-                        onLongClick = {}
+                        onLongClick = {
+                            onAddToHomeScreen(app)
+                            Toast.makeText(context, "Added ${app.label} to Home Screen", Toast.LENGTH_SHORT).show()
+                        }
                     )
                 }
             }
@@ -219,7 +233,7 @@ private fun AppLibraryCategoryCard(
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1f)
-                            .clip(iosSquircleShape(14.dp))
+                            .clip(IosIconSquircle)
                             .background(Color.White.copy(alpha = 0.10f))
                             .clickable(onClick = onExpandCategory)
                             .padding(5.dp),
@@ -277,11 +291,10 @@ private fun LibrarySlotIcon(
     onAppClick: (AppInfo) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tokens = LocalIosTokens.current
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(iosSquircleShape(tokens.iconCornerRadius))
+            .clip(IosIconSquircle)
             .background(
                 if (app != null) Color.White.copy(alpha = 0.12f)
                 else Color.Transparent

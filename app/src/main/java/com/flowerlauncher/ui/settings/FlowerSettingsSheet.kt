@@ -2,6 +2,8 @@ package com.flowerlauncher.ui.settings
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -52,6 +55,7 @@ fun FlowerSettingsSheet(
     settings: LauncherSettings,
     onSelectEra: (IosEra) -> Unit,
     onToggleSystemWallpaper: (Boolean) -> Unit,
+    onPickCustomWallpaper: (String?) -> Unit,
     onToggleShowLabels: (Boolean) -> Unit,
     onRunSetupAgain: () -> Unit,
     onPreviewLockScreen: () -> Unit,
@@ -59,6 +63,20 @@ fun FlowerSettingsSheet(
 ) {
     val tokens = LocalIosTokens.current
     val context = LocalContext.current
+
+    val imagePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            onPickCustomWallpaper(uri.toString())
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -206,12 +224,31 @@ fun FlowerSettingsSheet(
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "Home Screen",
+            text = "Wallpaper & Home Screen",
             color = Color.White.copy(alpha = 0.78f),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
         )
+
+        SettingsActionCard(
+            icon = Icons.Rounded.Image,
+            title = if (settings.customWallpaperUri != null) "Change Wallpaper Image" else "Choose Official iOS Wallpaper from Photos",
+            subtitle = if (settings.customWallpaperUri != null) "Custom wallpaper active · Tap to change" else "Pick any saved iOS wallpaper image from your phone",
+            onClick = { imagePicker.launch(arrayOf("image/*")) }
+        )
+
+        if (settings.customWallpaperUri != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            SettingsActionCard(
+                icon = Icons.Rounded.RestartAlt,
+                title = "Reset to Built-in Era Wallpaper",
+                subtitle = "Use the built-in curved artwork for ${settings.era.displayName}",
+                onClick = { onPickCustomWallpaper(null) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Column(
             modifier = Modifier
@@ -225,7 +262,7 @@ fun FlowerSettingsSheet(
         ) {
             SettingsToggleRow(
                 title = "Android System Wallpaper",
-                subtitle = "Use your device wallpaper instead of built-in era gradients",
+                subtitle = "Show your device's system wallpaper behind icons",
                 checked = settings.useSystemWallpaper,
                 onCheckedChange = onToggleSystemWallpaper
             )

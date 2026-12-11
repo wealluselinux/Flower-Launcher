@@ -40,7 +40,8 @@ fun SpringBoardPager(
     isJiggleMode: Boolean,
     onAppClick: (AppInfo) -> Unit,
     onEnterJiggleMode: () -> Unit,
-    onUninstallApp: (AppInfo) -> Unit,
+    onRemoveFromHome: (AppInfo) -> Unit,
+    onAddToHomeScreen: (AppInfo) -> Unit,
     onMoveApp: (AppInfo, Int) -> Unit,
     onOpenFolder: (String) -> Unit,
     onOpenSpotlight: () -> Unit,
@@ -113,7 +114,7 @@ fun SpringBoardPager(
                                         isJiggleMode = isJiggleMode,
                                         onClick = { onAppClick(item.app) },
                                         onLongClick = onEnterJiggleMode,
-                                        onUninstallClick = { onUninstallApp(item.app) },
+                                        onRemoveClick = { onRemoveFromHome(item.app) },
                                         onMoveLeft = { onMoveApp(item.app, -1) },
                                         onMoveRight = { onMoveApp(item.app, 1) }
                                     )
@@ -135,6 +136,7 @@ fun SpringBoardPager(
             AppLibraryPage(
                 groups = appLibraryGroups,
                 onAppClick = onAppClick,
+                onAddToHomeScreen = onAddToHomeScreen,
                 onSearchClick = onOpenSpotlight
             )
         }

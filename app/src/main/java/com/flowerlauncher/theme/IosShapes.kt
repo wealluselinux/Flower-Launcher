@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -36,13 +35,13 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.min
 
 /**
- * Apple iOS continuous-corner squircle (G2 superellipse approximation, ~22.37% corner ratio).
+ * Cached singleton iOS continuous-corner squircle (~22.37% corner ratio) to avoid per-frame reallocation.
  */
-fun IosSquircleShape(cornerFraction: Float = 0.2237f): Shape = GenericShape { size, _ ->
+val IosIconSquircle: Shape = GenericShape { size, _ ->
     val w = size.width
     val h = size.height
     val minDim = min(w, h)
-    val r = (minDim * cornerFraction).coerceAtMost(minDim / 2f)
+    val r = (minDim * 0.2237f).coerceAtMost(minDim / 2f)
     val smooth = (r * 1.28f).coerceAtMost(minDim / 2f)
     val cp = r * 0.42f
 
@@ -58,31 +57,16 @@ fun IosSquircleShape(cornerFraction: Float = 0.2237f): Shape = GenericShape { si
     close()
 }
 
+fun IosSquircleShape(cornerFraction: Float = 0.2237f): Shape =
+    if (cornerFraction == 0.2237f) IosIconSquircle else RoundedCornerShape(16.dp)
+
 /**
- * Continuous-corner squircle using an explicit Dp radius (ideal for widgets, folders, & cards).
+ * Hardware-accelerated rounded shape for glass cards/widgets (avoids expensive CPU path clipping during scroll).
  */
-fun IosContinuousRoundedShape(radius: Dp): Shape = GenericShape { size, _ ->
-    val w = size.width
-    val h = size.height
-    val minDim = min(w, h)
-    val r = (radius.value * 2.6f).coerceAtMost(minDim / 2f)
-    val smooth = (r * 1.24f).coerceAtMost(minDim / 2f)
-    val cp = r * 0.40f
-
-    moveTo(smooth, 0f)
-    lineTo(w - smooth, 0f)
-    cubicTo(w - cp, 0f, w, cp, w, smooth)
-    lineTo(w, h - smooth)
-    cubicTo(w, h - cp, w - cp, h, w - smooth, h)
-    lineTo(smooth, h)
-    cubicTo(cp, h, 0f, h - cp, 0f, h - smooth)
-    lineTo(0f, smooth)
-    cubicTo(0f, cp, cp, 0f, smooth, 0f)
-    close()
-}
+fun IosContinuousRoundedShape(radius: Dp): Shape = RoundedCornerShape(radius)
 
 /**
- * Replaces Android circular Material ripples with native iOS spring scale-down (0.93x) + subtle dim.
+ * Lightweight iOS press feedback: spring scale-down (0.93x), zero Android circular ripple.
  */
 fun Modifier.iosPressable(
     pressedScale: Float = 0.93f,
@@ -94,28 +78,17 @@ fun Modifier.iosPressable(
     val scale by animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "iosPressScale"
-    )
-
-    val dimAlpha by animateFloatAsState(
-        targetValue = if (isPressed) 0.14f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "iosPressDim"
     )
 
     this
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
-        }
-        .drawWithContent {
-            drawContent()
-            if (dimAlpha > 0.005f) {
-                drawRect(Color.Black.copy(alpha = dimAlpha))
-            }
+            alpha = if (isPressed) 0.86f else 1f
         }
         .clickable(
             interactionSource = interactionSource,
@@ -136,28 +109,17 @@ fun Modifier.iosCombinedPressable(
     val scale by animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "iosCombinedScale"
-    )
-
-    val dimAlpha by animateFloatAsState(
-        targetValue = if (isPressed) 0.16f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "iosCombinedDim"
     )
 
     this
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
-        }
-        .drawWithContent {
-            drawContent()
-            if (dimAlpha > 0.005f) {
-                drawRect(Color.Black.copy(alpha = dimAlpha))
-            }
+            alpha = if (isPressed) 0.86f else 1f
         }
         .combinedClickable(
             interactionSource = interactionSource,
@@ -167,9 +129,6 @@ fun Modifier.iosCombinedPressable(
         )
 }
 
-/**
- * Native iOS UISwitch-style capsule toggle (no Material 3 Switch).
- */
 @Composable
 fun IosToggleSwitch(
     checked: Boolean,

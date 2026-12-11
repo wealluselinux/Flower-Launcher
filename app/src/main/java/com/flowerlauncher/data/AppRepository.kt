@@ -22,14 +22,81 @@ class AppRepository(private val context: Context) {
         val resolved = pm.queryIntentActivities(intent, 0)
         val selfPackage = context.packageName
 
-        val apps = resolved.mapNotNull { resolveInfo ->
+        val builtInApps = listOf(
+            AppInfo(
+                packageName = selfPackage,
+                activityName = "BuiltInPhone",
+                label = "Phone",
+                icon = null,
+                category = AppLibraryCategory.SOCIAL,
+                isSystemApp = true,
+                builtInType = BuiltInAppType.PHONE
+            ),
+            AppInfo(
+                packageName = selfPackage,
+                activityName = "BuiltInMessages",
+                label = "Messages",
+                icon = null,
+                category = AppLibraryCategory.SOCIAL,
+                isSystemApp = true,
+                builtInType = BuiltInAppType.MESSAGES
+            ),
+            AppInfo(
+                packageName = selfPackage,
+                activityName = "BuiltInCamera",
+                label = "Camera",
+                icon = null,
+                category = AppLibraryCategory.PHOTO_VIDEO,
+                isSystemApp = true,
+                builtInType = BuiltInAppType.CAMERA
+            ),
+            AppInfo(
+                packageName = selfPackage,
+                activityName = "FlowerSettings",
+                label = "Settings",
+                icon = null,
+                category = AppLibraryCategory.UTILITIES,
+                isSystemApp = true,
+                builtInType = BuiltInAppType.SETTINGS
+            ),
+            AppInfo(
+                packageName = selfPackage,
+                activityName = "BuiltInClock",
+                label = "Clock",
+                icon = null,
+                category = AppLibraryCategory.UTILITIES,
+                isSystemApp = true,
+                builtInType = BuiltInAppType.CLOCK
+            ),
+            AppInfo(
+                packageName = selfPackage,
+                activityName = "BuiltInCalculator",
+                label = "Calculator",
+                icon = null,
+                category = AppLibraryCategory.UTILITIES,
+                isSystemApp = true,
+                builtInType = BuiltInAppType.CALCULATOR
+            ),
+            AppInfo(
+                packageName = selfPackage,
+                activityName = "BuiltInNotes",
+                label = "Notes",
+                icon = null,
+                category = AppLibraryCategory.PRODUCTIVITY,
+                isSystemApp = true,
+                builtInType = BuiltInAppType.NOTES
+            )
+        )
+
+        val externalApps = resolved.mapNotNull { resolveInfo ->
             val activityInfo = resolveInfo.activityInfo ?: return@mapNotNull null
             val pkg = activityInfo.packageName ?: return@mapNotNull null
             if (pkg == selfPackage) return@mapNotNull null
 
             val label = resolveInfo.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() } ?: pkg
+            // Downscaled to 96x96 for fast GPU texture upload and smooth 60/120fps scrolling
             val bitmap: ImageBitmap? = runCatching {
-                resolveInfo.loadIcon(pm).toBitmap(width = 144, height = 144).asImageBitmap()
+                resolveInfo.loadIcon(pm).toBitmap(width = 96, height = 96).asImageBitmap()
             }.getOrNull()
 
             val appInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
@@ -49,21 +116,11 @@ class AppRepository(private val context: Context) {
             .distinctBy { it.uniqueKey }
             .sortedBy { it.label.lowercase() }
 
-        val flowerSettingsTile = AppInfo(
-            packageName = selfPackage,
-            activityName = "FlowerSettings",
-            label = "Settings",
-            icon = null,
-            category = AppLibraryCategory.UTILITIES,
-            isSystemApp = true,
-            isFlowerSettings = true
-        )
-
-        listOf(flowerSettingsTile) + apps
+        builtInApps + externalApps
     }
 
     fun launchApp(app: AppInfo): Boolean {
-        if (app.isFlowerSettings) return false
+        if (app.isBuiltIn) return false
         return runCatching {
             val launchIntent = Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_LAUNCHER)
@@ -87,7 +144,7 @@ class AppRepository(private val context: Context) {
     }
 
     fun requestUninstall(app: AppInfo) {
-        if (app.isFlowerSettings) return
+        if (app.isBuiltIn) return
         runCatching {
             val intent = Intent(Intent.ACTION_DELETE).apply {
                 data = Uri.parse("package:${app.packageName}")

@@ -15,21 +15,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flowerlauncher.data.AppInfo
-import com.flowerlauncher.theme.IosSquircleShape
+import com.flowerlauncher.data.BuiltInAppType
+import com.flowerlauncher.theme.IosIconSquircle
 import com.flowerlauncher.theme.LocalIosTokens
 import com.flowerlauncher.theme.iosCombinedPressable
 import com.flowerlauncher.theme.iosPressable
@@ -58,22 +66,21 @@ fun AppIconTile(
     isJiggleMode: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    onUninstallClick: (() -> Unit)? = null,
+    onRemoveClick: (() -> Unit)? = null,
     onMoveLeft: (() -> Unit)? = null,
     onMoveRight: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalIosTokens.current
-    val squircle = remember { IosSquircleShape(0.2237f) }
 
     val jiggleRotation = if (isJiggleMode) {
         val transition = rememberInfiniteTransition(label = "jiggle")
         val phaseOffset = (app.uniqueKey.hashCode() and 1) * 2 - 1
         val angle by transition.animateFloat(
-            initialValue = -2.2f * phaseOffset,
-            targetValue = 2.2f * phaseOffset,
+            initialValue = -2.0f * phaseOffset,
+            targetValue = 2.0f * phaseOffset,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 135, easing = LinearEasing),
+                animation = tween(durationMillis = 140, easing = LinearEasing),
                 repeatMode = RepeatMode.Reverse
             ),
             label = "jiggleAngle"
@@ -97,18 +104,8 @@ fun AppIconTile(
             Box(
                 modifier = Modifier
                     .size(tokens.iconSize)
-                    .clip(squircle)
-                    .background(
-                        if (app.isFlowerSettings) {
-                            Brush.linearGradient(
-                                colors = listOf(Color(0xFF9EA7B3), Color(0xFF565E6B))
-                            )
-                        } else {
-                            Brush.linearGradient(
-                                colors = listOf(Color(0xFF2B3245), Color(0xFF1A1F2E))
-                            )
-                        }
-                    )
+                    .clip(IosIconSquircle)
+                    .background(Color(0xFF1E222E))
                     .border(
                         width = if (tokens.isLiquidGlass) 1.dp else 0.5.dp,
                         brush = Brush.linearGradient(
@@ -117,34 +114,100 @@ fun AppIconTile(
                                 Color.White.copy(alpha = 0.06f)
                             )
                         ),
-                        shape = squircle
+                        shape = IosIconSquircle
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                when {
-                    app.isFlowerSettings -> {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = "Settings",
-                            tint = Color.White,
-                            modifier = Modifier.size(34.dp)
-                        )
+                when (app.builtInType) {
+                    BuiltInAppType.PHONE -> BuiltInIconSurface(
+                        top = Color(0xFF66EA73),
+                        bottom = Color(0xFF22C543)
+                    ) {
+                        Icon(Icons.Rounded.Phone, "Phone", tint = Color.White, modifier = Modifier.size(34.dp))
                     }
-                    app.icon != null -> {
-                        Image(
-                            bitmap = app.icon,
-                            contentDescription = app.label,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                    BuiltInAppType.MESSAGES -> BuiltInIconSurface(
+                        top = Color(0xFF6AEF79),
+                        bottom = Color(0xFF20C441)
+                    ) {
+                        Icon(Icons.Rounded.ChatBubble, "Messages", tint = Color.White, modifier = Modifier.size(32.dp))
                     }
-                    else -> {
-                        Icon(
-                            imageVector = Icons.Rounded.Apps,
-                            contentDescription = app.label,
-                            tint = Color.White,
-                            modifier = Modifier.size(30.dp)
-                        )
+                    BuiltInAppType.CAMERA -> BuiltInIconSurface(
+                        top = Color(0xFFDDE1E7),
+                        bottom = Color(0xFF8C939E)
+                    ) {
+                        Icon(Icons.Rounded.CameraAlt, "Camera", tint = Color(0xFF1F2329), modifier = Modifier.size(34.dp))
+                    }
+                    BuiltInAppType.SETTINGS -> BuiltInIconSurface(
+                        top = Color(0xFFB5BCC7),
+                        bottom = Color(0xFF636B77)
+                    ) {
+                        Icon(Icons.Rounded.Settings, "Settings", tint = Color.White, modifier = Modifier.size(34.dp))
+                    }
+                    BuiltInAppType.CALCULATOR -> BuiltInIconSurface(
+                        top = Color(0xFF3A3A3C),
+                        bottom = Color(0xFF1C1C1E)
+                    ) {
+                        Icon(Icons.Rounded.Calculate, "Calculator", tint = Color(0xFFFF9F0A), modifier = Modifier.size(34.dp))
+                    }
+                    BuiltInAppType.CLOCK -> BuiltInIconSurface(
+                        top = Color(0xFF1C1C1E),
+                        bottom = Color(0xFF0A0A0C)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(Color.White),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Schedule, "Clock", tint = Color(0xFF1C1C1E), modifier = Modifier.size(34.dp))
+                        }
+                    }
+                    BuiltInAppType.NOTES -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFFFAFAFA))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(17.dp)
+                                    .background(Color(0xFFFFCC00))
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                repeat(3) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(1.5.dp)
+                                            .background(Color(0xFFD1D5DB))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    BuiltInAppType.NONE -> {
+                        if (app.icon != null) {
+                            Image(
+                                bitmap = app.icon,
+                                contentDescription = app.label,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.Apps,
+                                contentDescription = app.label,
+                                tint = Color.White,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
                     }
                 }
 
@@ -164,7 +227,7 @@ fun AppIconTile(
                 }
             }
 
-            if (isJiggleMode && !app.isFlowerSettings && onUninstallClick != null) {
+            if (isJiggleMode && !app.isFlowerSettings && onRemoveClick != null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -172,7 +235,7 @@ fun AppIconTile(
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(Color(0xE6E5E7EB))
-                        .iosPressable(onClick = onUninstallClick),
+                        .iosPressable(onClick = onRemoveClick),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -197,12 +260,7 @@ fun AppIconTile(
                             .iosPressable(onClick = onMoveLeft),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronLeft,
-                            contentDescription = "Move left",
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
+                        Icon(Icons.Rounded.ChevronLeft, "Move left", tint = Color.White, modifier = Modifier.size(14.dp))
                     }
                 }
                 if (onMoveRight != null) {
@@ -214,12 +272,7 @@ fun AppIconTile(
                             .iosPressable(onClick = onMoveRight),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "Move right",
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
+                        Icon(Icons.Rounded.ChevronRight, "Move right", tint = Color.White, modifier = Modifier.size(14.dp))
                     }
                 }
             }
@@ -234,7 +287,6 @@ fun AppIconTile(
                     color = Color.White,
                     fontSize = tokens.iconLabelSize,
                     fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.sp,
                     shadow = Shadow(
                         color = Color.Black.copy(alpha = 0.45f),
                         offset = Offset(0f, 1f),
@@ -243,5 +295,21 @@ fun AppIconTile(
                 )
             )
         }
+    }
+}
+
+@Composable
+private fun BuiltInIconSurface(
+    top: Color,
+    bottom: Color,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(top, bottom))),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
     }
 }

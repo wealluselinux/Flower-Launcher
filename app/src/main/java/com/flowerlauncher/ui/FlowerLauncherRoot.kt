@@ -43,10 +43,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.flowerlauncher.data.BuiltInAppType
 import com.flowerlauncher.theme.FlowerTheme
 import com.flowerlauncher.theme.LocalIosTokens
 import com.flowerlauncher.theme.iosGlassSurface
 import com.flowerlauncher.theme.iosPressable
+import com.flowerlauncher.ui.apps.IosCalculatorApp
+import com.flowerlauncher.ui.apps.IosCameraApp
+import com.flowerlauncher.ui.apps.IosClockApp
+import com.flowerlauncher.ui.apps.IosMessagesApp
+import com.flowerlauncher.ui.apps.IosNotesApp
+import com.flowerlauncher.ui.apps.IosPhoneApp
 import com.flowerlauncher.ui.components.FloatingDock
 import com.flowerlauncher.ui.components.FolderOverlay
 import com.flowerlauncher.ui.components.PageIndicatorPill
@@ -81,15 +88,17 @@ fun FlowerLauncherRoot(
         val pagerState = rememberPagerState(initialPage = 0, pageCount = { totalPages })
         val isOnAppLibrary = pagerState.currentPage == pages.size
         val showSetup = state.isPrefsLoaded && !state.settings.hasCompletedSetup
+        val hasBuiltInAppOpen = state.openBuiltInApp != BuiltInAppType.NONE
         val hasBlurredOverlay = state.openFolderId != null ||
             state.isSpotlightOpen ||
             state.isSettingsOpen ||
             isControlCenterOpen
 
         BackHandler(
-            enabled = !showSetup && (hasBlurredOverlay || isLockScreenOpen || state.isJiggleMode)
+            enabled = !showSetup && (hasBuiltInAppOpen || hasBlurredOverlay || isLockScreenOpen || state.isJiggleMode)
         ) {
             when {
+                hasBuiltInAppOpen -> viewModel.closeBuiltInApp()
                 isLockScreenOpen -> isLockScreenOpen = false
                 isControlCenterOpen -> isControlCenterOpen = false
                 state.isSettingsOpen -> viewModel.closeSettings()
@@ -102,7 +111,8 @@ fun FlowerLauncherRoot(
         Box(modifier = Modifier.fillMaxSize()) {
             WallpaperBackdrop(
                 useSystemWallpaper = !showSetup && state.settings.useSystemWallpaper,
-                blurred = hasBlurredOverlay && !showSetup
+                customWallpaperUri = state.settings.customWallpaperUri,
+                blurred = hasBlurredOverlay && !showSetup && !hasBuiltInAppOpen
             )
 
             when {
@@ -201,7 +211,8 @@ fun FlowerLauncherRoot(
                             isJiggleMode = state.isJiggleMode,
                             onAppClick = viewModel::onAppClick,
                             onEnterJiggleMode = { viewModel.toggleJiggleMode(true) },
-                            onUninstallApp = viewModel::onUninstallApp,
+                            onRemoveFromHome = viewModel::removeFromHomeScreen,
+                            onAddToHomeScreen = viewModel::addToHomeScreen,
                             onMoveApp = viewModel::moveAppSlot,
                             onOpenFolder = viewModel::openFolder,
                             onOpenSpotlight = viewModel::openSpotlight,
@@ -235,19 +246,11 @@ fun FlowerLauncherRoot(
                         }
                     }
 
-                    // Folder Overlay (spring zoom)
+                    // Folder Overlay
                     AnimatedVisibility(
                         visible = state.activeFolder != null,
-                        enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                            scaleIn(
-                                initialScale = 0.86f,
-                                animationSpec = spring(
-                                    dampingRatio = 0.78f,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            ),
-                        exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                            scaleOut(targetScale = 0.88f)
+                        enter = fadeIn() + scaleIn(initialScale = 0.88f, animationSpec = spring(dampingRatio = 0.82f)),
+                        exit = fadeOut() + scaleOut(targetScale = 0.88f)
                     ) {
                         state.activeFolder?.let { folderSlot ->
                             FolderOverlay(
@@ -262,12 +265,8 @@ fun FlowerLauncherRoot(
                     // Spotlight Search Overlay
                     AnimatedVisibility(
                         visible = state.isSpotlightOpen,
-                        enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                            slideInVertically(
-                                initialOffsetY = { -it / 10 },
-                                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
-                            ),
-                        exit = fadeOut(spring(stiffness = Spring.StiffnessMedium))
+                        enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 12 }),
+                        exit = fadeOut()
                     ) {
                         SpotlightSearchOverlay(
                             query = state.spotlightQuery,
@@ -281,18 +280,14 @@ fun FlowerLauncherRoot(
                     // Flower Settings Sheet
                     AnimatedVisibility(
                         visible = state.isSettingsOpen,
-                        enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                            scaleIn(
-                                initialScale = 0.94f,
-                                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
-                            ),
-                        exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                            scaleOut(targetScale = 0.95f)
+                        enter = fadeIn() + scaleIn(initialScale = 0.95f),
+                        exit = fadeOut() + scaleOut(targetScale = 0.95f)
                     ) {
                         FlowerSettingsSheet(
                             settings = state.settings,
                             onSelectEra = viewModel::setIosEra,
                             onToggleSystemWallpaper = viewModel::setUseSystemWallpaper,
+                            onPickCustomWallpaper = viewModel::setCustomWallpaperUri,
                             onToggleShowLabels = viewModel::setShowAppLabels,
                             onRunSetupAgain = viewModel::resetSetup,
                             onPreviewLockScreen = {
@@ -303,19 +298,11 @@ fun FlowerLauncherRoot(
                         )
                     }
 
-                    // Phase 2: iOS Control Center Overlay (pull down from top-right)
+                    // Control Center Overlay
                     AnimatedVisibility(
                         visible = isControlCenterOpen,
-                        enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) +
-                            slideInVertically(
-                                initialOffsetY = { -it / 4 },
-                                animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow)
-                            ),
-                        exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                            slideOutVertically(
-                                targetOffsetY = { -it / 4 },
-                                animationSpec = spring(stiffness = Spring.StiffnessMedium)
-                            )
+                        enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 4 }),
+                        exit = fadeOut() + slideOutVertically(targetOffsetY = { -it / 4 })
                     ) {
                         ControlCenterOverlay(
                             isFlashlightOn = isFlashlightOn,
@@ -327,15 +314,11 @@ fun FlowerLauncherRoot(
                         )
                     }
 
-                    // Phase 2: iOS Lock Screen Overlay
+                    // Lock Screen Overlay
                     AnimatedVisibility(
                         visible = isLockScreenOpen,
-                        enter = fadeIn(spring(stiffness = Spring.StiffnessMediumLow)),
-                        exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)) +
-                            slideOutVertically(
-                                targetOffsetY = { -it },
-                                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
-                            )
+                        enter = fadeIn(),
+                        exit = fadeOut() + slideOutVertically(targetOffsetY = { -it })
                     ) {
                         LockScreenOverlay(
                             isFlashlightOn = isFlashlightOn,
@@ -344,6 +327,23 @@ fun FlowerLauncherRoot(
                             },
                             onUnlock = { isLockScreenOpen = false }
                         )
+                    }
+
+                    // Phase 3: Built-In Native iOS Apps
+                    AnimatedVisibility(
+                        visible = hasBuiltInAppOpen,
+                        enter = fadeIn() + scaleIn(initialScale = 0.92f, animationSpec = spring(dampingRatio = 0.82f)),
+                        exit = fadeOut() + scaleOut(targetScale = 0.92f)
+                    ) {
+                        when (state.openBuiltInApp) {
+                            BuiltInAppType.PHONE -> IosPhoneApp(onClose = viewModel::closeBuiltInApp)
+                            BuiltInAppType.MESSAGES -> IosMessagesApp(onClose = viewModel::closeBuiltInApp)
+                            BuiltInAppType.CAMERA -> IosCameraApp(onClose = viewModel::closeBuiltInApp)
+                            BuiltInAppType.CALCULATOR -> IosCalculatorApp(onClose = viewModel::closeBuiltInApp)
+                            BuiltInAppType.CLOCK -> IosClockApp(onClose = viewModel::closeBuiltInApp)
+                            BuiltInAppType.NOTES -> IosNotesApp(onClose = viewModel::closeBuiltInApp)
+                            else -> {}
+                        }
                     }
                 }
             }

@@ -7,6 +7,7 @@ import com.flowerlauncher.data.AppFolder
 import com.flowerlauncher.data.AppInfo
 import com.flowerlauncher.data.AppLibraryCategory
 import com.flowerlauncher.data.AppRepository
+import com.flowerlauncher.data.BuiltInAppType
 import com.flowerlauncher.data.LauncherPreferences
 import com.flowerlauncher.data.LauncherSettings
 import com.flowerlauncher.data.SpringBoardItem
@@ -23,8 +24,10 @@ data class LauncherUiState(
     val allApps: List<AppInfo> = emptyList(),
     val springBoardItems: List<SpringBoardItem> = emptyList(),
     val dockApps: List<AppInfo> = emptyList(),
+    val homeAppKeySet: Set<String> = emptySet(),
     val folders: List<AppFolder> = emptyList(),
     val openFolderId: String? = null,
+    val openBuiltInApp: BuiltInAppType = BuiltInAppType.NONE,
     val isJiggleMode: Boolean = false,
     val isSpotlightOpen: Boolean = false,
     val spotlightQuery: String = "",
@@ -62,7 +65,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _uiState = MutableStateFlow(LauncherUiState())
     val uiState: StateFlow<LauncherUiState> = _uiState.asStateFlow()
 
-    private var customOrderKeys: MutableList<String> = mutableListOf()
     private var foldersState: MutableList<AppFolder> = mutableListOf()
 
     init {
@@ -74,7 +76,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         settings = settings,
                         isPrefsLoaded = true,
                         dockApps = rebuilt.first,
-                        springBoardItems = rebuilt.second
+                        springBoardItems = rebuilt.second,
+                        homeAppKeySet = rebuilt.third
                     )
                 }
             }
@@ -85,20 +88,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun refreshApps() {
         viewModelScope.launch {
             val apps = repository.loadInstalledApps()
-            if (foldersState.isEmpty()) {
-                val utilityCandidates = apps.filter {
-                    !it.isFlowerSettings && it.category == AppLibraryCategory.UTILITIES
-                }.take(6)
-                if (utilityCandidates.size >= 2) {
-                    foldersState.add(
-                        AppFolder(
-                            id = "utilities_default",
-                            name = "Utilities",
-                            appKeys = utilityCandidates.map { it.uniqueKey }
-                        )
-                    )
-                }
-            }
             _uiState.update { current ->
                 val rebuilt = buildLayout(apps, current.settings)
                 current.copy(
@@ -106,17 +95,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     folders = foldersState.toList(),
                     dockApps = rebuilt.first,
                     springBoardItems = rebuilt.second,
+                    homeAppKeySet = rebuilt.third,
                     isLoading = false
                 )
             }
         }
     }
 
+    /**
+     * Clean iOS Home Screen by default:
+     * - Dock holds built-in Phone, Messages, Camera, Settings.
+     * - Home Screen initially shows ONLY built-in iOS apps (Clock, Calculator, Notes, Settings)
+     *   so installed Android apps stay neatly organized in App Library until added by the user.
+     */
     private fun buildLayout(
         apps: List<AppInfo>,
         settings: LauncherSettings
-    ): Pair<List<AppInfo>, List<SpringBoardItem>> {
-        if (apps.isEmpty()) return emptyList<AppInfo>() to emptyList()
+    ): Triple<List<AppInfo>, List<SpringBoardItem>, Set<String>> {
+        if (apps.isEmpty()) return Triple(emptyList(), emptyList(), emptySet())
 
         val appByKey = apps.associateBy { it.uniqueKey }
 
@@ -124,77 +120,68 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val dockApps = if (savedDock.isNotEmpty()) {
             savedDock.take(4)
         } else {
-            pickDefaultDockApps(apps)
+            listOf(
+                BuiltInAppType.PHONE,
+                BuiltInAppType.MESSAGES,
+                BuiltInAppType.CAMERA,
+                BuiltInAppType.SETTINGS
+            ).mapNotNull { type -> apps.firstOrNull { it.builtInType == type } }
         }
         val dockKeySet = dockApps.map { it.uniqueKey }.toSet()
 
-        val validFolders = foldersState.mapNotNull { folder ->
-            val folderApps = folder.appKeys
-                .filter { it !in dockKeySet }
-                .mapNotNull { appByKey[it] }
-            if (folderApps.isNotEmpty()) {
-                SpringBoardItem.FolderSlot(folder, folderApps)
-            } else {
-                null
-            }
-        }
-        val folderedKeys = validFolders.flatMap { slot -> slot.apps.map { it.uniqueKey } }.toSet()
+        val homeKeys: List<String> = settings.homeAppKeys ?: apps
+            .filter { it.isBuiltIn && it.uniqueKey !in dockKeySet }
+            .map { it.uniqueKey }
 
-        val standaloneApps = apps.filter { it.uniqueKey !in dockKeySet && it.uniqueKey !in folderedKeys }
-        val orderedStandalone = if (customOrderKeys.isEmpty()) {
-            customOrderKeys = standaloneApps.map { it.uniqueKey }.toMutableList()
-            standaloneApps
-        } else {
-            val existing = customOrderKeys.mapNotNull { key -> standaloneApps.firstOrNull { it.uniqueKey == key } }
-            val existingKeys = existing.map { it.uniqueKey }.toSet()
-            val newlyInstalled = standaloneApps.filter { it.uniqueKey !in existingKeys }
-            val merged = existing + newlyInstalled
-            customOrderKeys = merged.map { it.uniqueKey }.toMutableList()
-            merged
-        }
+        val homeApps = homeKeys
+            .filter { it !in dockKeySet }
+            .mapNotNull { appByKey[it] }
 
-        val items = mutableListOf<SpringBoardItem>()
-        val settingsApp = orderedStandalone.firstOrNull { it.isFlowerSettings }
-        if (settingsApp != null) {
-            items.add(SpringBoardItem.AppSlot(settingsApp))
-        }
-        items.addAll(validFolders)
-        orderedStandalone
-            .filterNot { it.isFlowerSettings }
-            .forEach { items.add(SpringBoardItem.AppSlot(it)) }
-
-        return dockApps to items
-    }
-
-    private fun pickDefaultDockApps(apps: List<AppInfo>): List<AppInfo> {
-        val candidates = apps.filterNot { it.isFlowerSettings }
-        val preferredKeywords = listOf("phone", "dialer", "message", "sms", "chrome", "browser", "camera")
-        val picked = mutableListOf<AppInfo>()
-
-        for (keyword in preferredKeywords) {
-            if (picked.size >= 4) break
-            val match = candidates.firstOrNull { app ->
-                app !in picked && (
-                    app.label.lowercase().contains(keyword) ||
-                        app.packageName.lowercase().contains(keyword)
-                    )
-            }
-            if (match != null) picked.add(match)
-        }
-        for (app in candidates) {
-            if (picked.size >= 4) break
-            if (app !in picked) picked.add(app)
-        }
-        return picked
+        val items = homeApps.map { SpringBoardItem.AppSlot(it) }
+        return Triple(dockApps, items, homeApps.map { it.uniqueKey }.toSet())
     }
 
     fun onAppClick(app: AppInfo) {
         if (_uiState.value.isJiggleMode) return
-        if (app.isFlowerSettings) {
-            openSettings()
-            return
+        when (app.builtInType) {
+            BuiltInAppType.SETTINGS -> openSettings()
+            BuiltInAppType.PHONE,
+            BuiltInAppType.MESSAGES,
+            BuiltInAppType.CAMERA,
+            BuiltInAppType.CALCULATOR,
+            BuiltInAppType.CLOCK,
+            BuiltInAppType.NOTES -> {
+                _uiState.update { it.copy(openBuiltInApp = app.builtInType, isSpotlightOpen = false) }
+            }
+            BuiltInAppType.NONE -> repository.launchApp(app)
         }
-        repository.launchApp(app)
+    }
+
+    fun closeBuiltInApp() {
+        _uiState.update { it.copy(openBuiltInApp = BuiltInAppType.NONE) }
+    }
+
+    fun removeFromHomeScreen(app: AppInfo) {
+        viewModelScope.launch {
+            val currentKeys = _uiState.value.springBoardItems
+                .filterIsInstance<SpringBoardItem.AppSlot>()
+                .map { it.app.uniqueKey }
+                .filter { it != app.uniqueKey }
+            preferences.setHomeAppKeys(currentKeys)
+        }
+    }
+
+    fun addToHomeScreen(app: AppInfo) {
+        viewModelScope.launch {
+            val currentKeys = _uiState.value.springBoardItems
+                .filterIsInstance<SpringBoardItem.AppSlot>()
+                .map { it.app.uniqueKey }
+                .toMutableList()
+            if (app.uniqueKey !in currentKeys) {
+                currentKeys.add(app.uniqueKey)
+                preferences.setHomeAppKeys(currentKeys)
+            }
+        }
     }
 
     fun onUninstallApp(app: AppInfo) {
@@ -206,16 +193,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun moveAppSlot(app: AppInfo, delta: Int) {
-        val idx = customOrderKeys.indexOf(app.uniqueKey)
+        val currentKeys = _uiState.value.springBoardItems
+            .filterIsInstance<SpringBoardItem.AppSlot>()
+            .map { it.app.uniqueKey }
+            .toMutableList()
+        val idx = currentKeys.indexOf(app.uniqueKey)
         if (idx == -1) return
-        val target = (idx + delta).coerceIn(0, customOrderKeys.lastIndex)
+        val target = (idx + delta).coerceIn(0, currentKeys.lastIndex)
         if (target == idx) return
-        customOrderKeys.removeAt(idx)
-        customOrderKeys.add(target, app.uniqueKey)
-        _uiState.update { current ->
-            val rebuilt = buildLayout(current.allApps, current.settings)
-            current.copy(dockApps = rebuilt.first, springBoardItems = rebuilt.second)
-        }
+        currentKeys.removeAt(idx)
+        currentKeys.add(target, app.uniqueKey)
+        viewModelScope.launch { preferences.setHomeAppKeys(currentKeys) }
     }
 
     fun toggleDockPin(app: AppInfo) {
@@ -252,7 +240,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 current.copy(
                     folders = foldersState.toList(),
                     dockApps = rebuilt.first,
-                    springBoardItems = rebuilt.second
+                    springBoardItems = rebuilt.second,
+                    homeAppKeySet = rebuilt.third
                 )
             }
         }
@@ -284,6 +273,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setUseSystemWallpaper(enabled: Boolean) {
         viewModelScope.launch { preferences.setUseSystemWallpaper(enabled) }
+    }
+
+    fun setCustomWallpaperUri(uri: String?) {
+        viewModelScope.launch { preferences.setCustomWallpaperUri(uri) }
     }
 
     fun setShowAppLabels(show: Boolean) {

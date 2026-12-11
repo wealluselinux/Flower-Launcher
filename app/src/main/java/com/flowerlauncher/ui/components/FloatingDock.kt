@@ -53,7 +53,7 @@ fun FloatingDock(
                     isJiggleMode = isJiggleMode,
                     onClick = { onAppClick(app) },
                     onLongClick = onLongClick,
-                    onUninstallClick = { onUnpinFromDock(app) }
+                    onRemoveClick = { onUnpinFromDock(app) }
                 )
             }
         }
