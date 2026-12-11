@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import com.flowerlauncher.ui.FlowerLauncherRoot
 import com.flowerlauncher.ui.LauncherViewModel
 
@@ -32,7 +33,12 @@ class MainActivity : ComponentActivity() {
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
         }
-        registerReceiver(packageChangeReceiver, filter)
+        ContextCompat.registerReceiver(
+            this,
+            packageChangeReceiver,
+            filter,
+            ContextCompat.RECEIVER_EXPORTED
+        )
 
         setContent {
             FlowerLauncherRoot(viewModel = viewModel)
