@@ -6,12 +6,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,10 +29,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -49,10 +46,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flowerlauncher.data.AppInfo
+import com.flowerlauncher.theme.IosSquircleShape
 import com.flowerlauncher.theme.LocalIosTokens
-import com.flowerlauncher.theme.iosSquircleShape
+import com.flowerlauncher.theme.iosCombinedPressable
+import com.flowerlauncher.theme.iosPressable
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppIconTile(
     app: AppInfo,
@@ -66,7 +64,7 @@ fun AppIconTile(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalIosTokens.current
-    val squircle = iosSquircleShape(tokens.iconCornerRadius)
+    val squircle = remember { IosSquircleShape(0.2237f) }
 
     val jiggleRotation = if (isJiggleMode) {
         val transition = rememberInfiniteTransition(label = "jiggle")
@@ -89,7 +87,8 @@ fun AppIconTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .graphicsLayer { rotationZ = jiggleRotation }
-            .combinedClickable(
+            .iosCombinedPressable(
+                pressedScale = 0.92f,
                 onClick = onClick,
                 onLongClick = onLongClick
             )
@@ -98,17 +97,11 @@ fun AppIconTile(
             Box(
                 modifier = Modifier
                     .size(tokens.iconSize)
-                    .shadow(
-                        elevation = if (tokens.isLiquidGlass) 10.dp else 6.dp,
-                        shape = squircle,
-                        ambientColor = Color.Black.copy(alpha = 0.35f),
-                        spotColor = Color.Black.copy(alpha = 0.45f)
-                    )
                     .clip(squircle)
                     .background(
                         if (app.isFlowerSettings) {
                             Brush.linearGradient(
-                                colors = listOf(Color(0xFF8E9AAF), Color(0xFF4B5563))
+                                colors = listOf(Color(0xFF9EA7B3), Color(0xFF565E6B))
                             )
                         } else {
                             Brush.linearGradient(
@@ -120,8 +113,8 @@ fun AppIconTile(
                         width = if (tokens.isLiquidGlass) 1.dp else 0.5.dp,
                         brush = Brush.linearGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = if (tokens.isLiquidGlass) 0.72f else 0.25f),
-                                Color.White.copy(alpha = 0.08f)
+                                Color.White.copy(alpha = if (tokens.isLiquidGlass) 0.72f else 0.22f),
+                                Color.White.copy(alpha = 0.06f)
                             )
                         ),
                         shape = squircle
@@ -132,7 +125,7 @@ fun AppIconTile(
                     app.isFlowerSettings -> {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
-                            contentDescription = "Flower Settings",
+                            contentDescription = "Settings",
                             tint = Color.White,
                             modifier = Modifier.size(34.dp)
                         )
@@ -179,7 +172,7 @@ fun AppIconTile(
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(Color(0xE6E5E7EB))
-                        .clickable(onClick = onUninstallClick),
+                        .iosPressable(onClick = onUninstallClick),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -201,7 +194,7 @@ fun AppIconTile(
                             .size(18.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.45f))
-                            .clickable(onClick = onMoveLeft),
+                            .iosPressable(onClick = onMoveLeft),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -218,7 +211,7 @@ fun AppIconTile(
                             .size(18.dp)
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.45f))
-                            .clickable(onClick = onMoveRight),
+                            .iosPressable(onClick = onMoveRight),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -241,11 +234,11 @@ fun AppIconTile(
                     color = Color.White,
                     fontSize = tokens.iconLabelSize,
                     fontWeight = FontWeight.Medium,
-                    letterSpacing = 0.1.sp,
+                    letterSpacing = 0.sp,
                     shadow = Shadow(
-                        color = Color.Black.copy(alpha = 0.55f),
-                        offset = Offset(0f, 1.5f),
-                        blurRadius = 4f
+                        color = Color.Black.copy(alpha = 0.45f),
+                        offset = Offset(0f, 1f),
+                        blurRadius = 3f
                     )
                 )
             )

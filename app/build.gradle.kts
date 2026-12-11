@@ -12,8 +12,8 @@ android {
         applicationId = "com.flowerlauncher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0-phase1-eras"
+        versionCode = 3
+        versionName = "0.3.0-phase2-ios-hig"
 
         vectorDrawables {
             useSupportLibrary = true

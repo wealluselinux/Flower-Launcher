@@ -4,7 +4,6 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,11 +25,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -42,9 +40,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.flowerlauncher.data.LauncherSettings
+import com.flowerlauncher.theme.IosContinuousRoundedShape
 import com.flowerlauncher.theme.IosEra
+import com.flowerlauncher.theme.IosToggleSwitch
 import com.flowerlauncher.theme.LocalIosTokens
 import com.flowerlauncher.theme.iosGlassSurface
+import com.flowerlauncher.theme.iosPressable
 
 @Composable
 fun FlowerSettingsSheet(
@@ -53,6 +54,7 @@ fun FlowerSettingsSheet(
     onToggleSystemWallpaper: (Boolean) -> Unit,
     onToggleShowLabels: (Boolean) -> Unit,
     onRunSetupAgain: () -> Unit,
+    onPreviewLockScreen: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val tokens = LocalIosTokens.current
@@ -89,15 +91,16 @@ fun FlowerSettingsSheet(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column {
                     Text(
-                        text = "Flower Settings",
+                        text = "Settings",
                         color = Color.White,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp
                     )
                     Text(
-                        text = "iOS 10 – iOS 26 Theme Engine",
+                        text = "Flower Launcher · iOS 10 – iOS 26",
                         color = Color.White.copy(alpha = 0.72f),
-                        fontSize = 12.sp
+                        fontSize = 12.5.sp
                     )
                 }
             }
@@ -106,7 +109,7 @@ fun FlowerSettingsSheet(
                 modifier = Modifier
                     .size(34.dp)
                     .iosGlassSurface(shape = CircleShape, tokens = tokens, elevated = true)
-                    .clickable(onClick = onDismiss),
+                    .iosPressable(onClick = onDismiss),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -121,11 +124,10 @@ fun FlowerSettingsSheet(
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "iOS VISUAL ERA (iOS 10 – iOS 26)",
-            color = Color.White.copy(alpha = 0.7f),
-            fontSize = 12.sp,
+            text = "iOS Visual Era",
+            color = Color.White.copy(alpha = 0.78f),
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.8.sp,
             modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
         )
 
@@ -133,36 +135,36 @@ fun FlowerSettingsSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .iosGlassSurface(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = IosContinuousRoundedShape(24.dp),
                     tokens = tokens,
                     elevated = true
                 )
                 .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             IosEra.entries.forEach { era ->
                 val isSelected = settings.era == era
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(
                             if (isSelected) tokens.accentColor.copy(alpha = 0.26f)
                             else Color.White.copy(alpha = 0.06f)
                         )
                         .border(
-                            width = if (isSelected) 1.5.dp else 0.5.dp,
+                            width = if (isSelected) 1.25.dp else 0.5.dp,
                             color = if (isSelected) tokens.accentColor else Color.White.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(18.dp)
+                            shape = RoundedCornerShape(16.dp)
                         )
-                        .clickable { onSelectEra(era) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .iosPressable(pressedScale = 0.97f) { onSelectEra(era) }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(11.dp))
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(
                                 if (isSelected) tokens.accentColor else Color.White.copy(alpha = 0.14f)
                             ),
@@ -180,7 +182,7 @@ fun FlowerSettingsSheet(
                         Text(
                             text = "${era.displayName}  ·  ${era.releaseYear}",
                             color = Color.White,
-                            fontSize = 15.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
@@ -204,11 +206,10 @@ fun FlowerSettingsSheet(
         Spacer(modifier = Modifier.height(22.dp))
 
         Text(
-            text = "SPRINGBOARD",
-            color = Color.White.copy(alpha = 0.7f),
-            fontSize = 12.sp,
+            text = "Home Screen",
+            color = Color.White.copy(alpha = 0.78f),
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.8.sp,
             modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
         )
 
@@ -216,21 +217,21 @@ fun FlowerSettingsSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .iosGlassSurface(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = IosContinuousRoundedShape(24.dp),
                     tokens = tokens,
                     elevated = true
                 )
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             SettingsToggleRow(
-                title = "Use Android System Wallpaper",
-                subtitle = "Show your device wallpaper instead of built-in era gradients",
+                title = "Android System Wallpaper",
+                subtitle = "Use your device wallpaper instead of built-in era gradients",
                 checked = settings.useSystemWallpaper,
                 onCheckedChange = onToggleSystemWallpaper
             )
             SettingsToggleRow(
                 title = "Show App Labels",
-                subtitle = "Display app titles underneath SpringBoard icons",
+                subtitle = "Display app names beneath SpringBoard icons",
                 checked = settings.showAppLabels,
                 onCheckedChange = onToggleShowLabels
             )
@@ -238,81 +239,79 @@ fun FlowerSettingsSheet(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .iosGlassSurface(
-                    shape = RoundedCornerShape(20.dp),
-                    tokens = tokens,
-                    elevated = true
-                )
-                .clickable(onClick = onRunSetupAgain)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.RestartAlt,
-                contentDescription = null,
-                tint = tokens.accentColor,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Run Setup Assistant Again",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Replay Hello, Language, Region & Choose Your Look",
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 12.sp
-                )
-            }
-        }
+        SettingsActionCard(
+            icon = Icons.Rounded.Lock,
+            title = "Preview iOS Lock Screen",
+            subtitle = "Open the frosted Lock Screen with live clock & hardware flashlight",
+            onClick = onPreviewLockScreen
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .iosGlassSurface(
-                    shape = RoundedCornerShape(20.dp),
-                    tokens = tokens,
-                    elevated = true
-                )
-                .clickable {
-                    runCatching {
-                        context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-                    }
+        SettingsActionCard(
+            icon = Icons.Rounded.RestartAlt,
+            title = "Run Setup Assistant Again",
+            subtitle = "Replay Hello, Language, Region & Choose Your Look",
+            onClick = onRunSetupAgain
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        SettingsActionCard(
+            icon = Icons.Rounded.Home,
+            title = "Set as Default Home App",
+            subtitle = "Open Android Home app settings to make Flower Launcher default",
+            onClick = {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
                 }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Home,
-                contentDescription = null,
-                tint = tokens.accentColor,
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Set as Default Home App",
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Open Android Home app settings to make Flower Launcher default",
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 12.sp
-                )
             }
-        }
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun SettingsActionCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    val tokens = LocalIosTokens.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .iosGlassSurface(
+                shape = IosContinuousRoundedShape(20.dp),
+                tokens = tokens,
+                elevated = true
+            )
+            .iosPressable(pressedScale = 0.97f, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tokens.accentColor,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 12.sp
+            )
+        }
     }
 }
 
@@ -323,7 +322,6 @@ private fun SettingsToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    val tokens = LocalIosTokens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -344,15 +342,9 @@ private fun SettingsToggleRow(
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Switch(
+        IosToggleSwitch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = tokens.accentColor,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color.White.copy(alpha = 0.25f)
-            )
+            onCheckedChange = onCheckedChange
         )
     }
 }
